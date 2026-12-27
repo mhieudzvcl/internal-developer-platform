@@ -152,13 +152,18 @@ jobs:
         if: github.event_name == 'push'
         uses: sigstore/cosign-installer@v3
 
-      - name: Sign Image by Digest (Cosign Keyless OIDC)
+      - name: Sign & Verify Image by Digest (Cosign Keyless OIDC)
         if: github.event_name == 'push'
         env:
           IMAGE_REPO: ${{ steps.meta.outputs.image_repo }}
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          REPO_OWNER: ${{ github.repository_owner }}
         run: |
-          cosign sign --yes "${IMAGE_REPO}@${IMAGE_DIGEST}"
+          IMAGE="${IMAGE_REPO}@${IMAGE_DIGEST}"
+          cosign sign --yes "$IMAGE"
+          cosign verify "$IMAGE" \
+            --certificate-identity-regexp="^https://github\.com/${REPO_OWNER}/.*$" \
+            --certificate-oidc-issuer="https://token.actions.githubusercontent.com"
 
       - name: Promote Image Tag to GitOps Repository
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.gitops_repo != ''

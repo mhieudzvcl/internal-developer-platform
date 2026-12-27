@@ -35,6 +35,8 @@ catalog:
       target: https://github.com/mhieudzvcl/internal-developer-platform/blob/main/templates/go-rest-api/template.yaml
     - type: url
       target: https://github.com/mhieudzvcl/internal-developer-platform/blob/main/templates/python-fastapi/template.yaml
+    - type: url
+      target: https://github.com/mhieudzvcl/internal-developer-platform/blob/main/templates/go-worker/template.yaml
 
 scaffolder:
   defaultAuthor:

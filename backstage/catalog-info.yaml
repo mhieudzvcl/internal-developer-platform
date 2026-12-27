@@ -24,3 +24,4 @@ spec:
   targets:
     - ../templates/go-rest-api/template.yaml
     - ../templates/python-fastapi/template.yaml
+    - ../templates/go-worker/template.yaml

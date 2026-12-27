@@ -1,0 +1,90 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: go-worker-golden-path
+  title: Go Async Worker (Golden Path)
+  description: Scaffold a production-ready Go background job worker with graceful shutdown, /healthz, /readyz, Prometheus worker metrics (/metrics), non-root Distroless Dockerfile, Reusable CI, and GitOps onboarding.
+  tags:
+    - go
+    - worker
+    - kubernetes
+    - golden-path
+spec:
+  owner: platform-team
+  type: service
+
+  parameters:
+    - title: Worker Identity & FinOps Metadata
+      required:
+        - service_name
+        - owner
+        - cost_center
+      properties:
+        service_name:
+          title: Worker Name (kebab-case)
+          type: string
+          pattern: "^[a-z][a-z0-9-]*$"
+          ui:autofocus: true
+        owner:
+          title: Owning Team
+          type: string
+          default: team-platform
+        cost_center:
+          title: FinOps Cost Center
+          type: string
+          default: cc-platform-01
+          pattern: "^cc-[a-z0-9-]+$"
+        replicas:
+          title: Initial Replicas
+          type: integer
+          default: 2
+          minimum: 1
+          maximum: 20
+        port:
+          title: Metrics & Health Port
+          type: integer
+          default: 9090
+        github_org:
+          title: GitHub Organization / Owner
+          type: string
+          default: mhieudzvcl
+
+  steps:
+    - id: fetch-skeleton
+      name: Render Golden Go Worker Template
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          service_name: ${{ parameters.service_name }}
+          owner: ${{ parameters.owner }}
+          cost_center: ${{ parameters.cost_center }}
+          replicas: ${{ parameters.replicas }}
+          port: ${{ parameters.port }}
+          github_org: ${{ parameters.github_org }}
+
+    - id: publish-repo
+      name: Create Worker Repository on GitHub
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.github_org }}&repo=${{ parameters.service_name }}
+        defaultBranch: main
+        protectDefaultBranch: true
+        description: "${{ parameters.service_name }} async worker scaffolded by DevForge IDP"
+
+    - id: register-gitops
+      name: Open PR to Register Worker in Platform GitOps
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=${{ parameters.github_org }}&repo=internal-developer-platform
+        branchName: onboard-${{ parameters.service_name }}
+        title: "Onboard ${{ parameters.service_name }} worker to DevForge GitOps"
+        sourcePath: ./gitops-manifest
+        targetPath: gitops/apps/${{ parameters.service_name }}
+
+    - id: register-catalog
+      name: Register Component in Service Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-repo'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
