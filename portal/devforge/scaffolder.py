@@ -118,17 +118,33 @@ def scaffold_service(
 
     github_repo_url: Optional[str] = None
     gitops_pr_url: Optional[str] = None
-    if req.publish_github:
+    if req.publish_github or req.open_gitops_pr:
         token = os.getenv("GITHUB_TOKEN")
         if not token:
-            raise RuntimeError("GITHUB_TOKEN environment variable is required when publish_github=True")
-        github_repo_url = _publish_repo_via_github_api(
-            token=token,
-            owner=req.github_org,
-            repo_name=req.service_name,
-            description=f"{req.service_name} microservice scaffolded by DevForge IDP",
-            files=rendered_map,
-        )
+            raise RuntimeError(
+                "GITHUB_TOKEN environment variable is required when publish_github or open_gitops_pr is enabled"
+            )
+        if req.publish_github:
+            github_repo_url = _publish_repo_via_github_api(
+                token=token,
+                owner=req.github_org,
+                repo_name=req.service_name,
+                description=f"{req.service_name} microservice scaffolded by DevForge IDP",
+                files=rendered_map,
+            )
+        if req.open_gitops_pr:
+            gitops_pr_url = _open_gitops_onboarding_pr(
+                token=token,
+                owner=req.github_org,
+                gitops_repo=req.gitops_repo,
+                service_name=req.service_name,
+                service_owner=req.owner,
+                cost_center=req.cost_center,
+                values_yaml=rendered_map.get("gitops-manifest/values.yaml", ""),
+            )
+
+    argocd_base = os.getenv("ARGOCD_BASE_URL", "http://localhost:8443").rstrip("/")
+    grafana_base = os.getenv("GRAFANA_BASE_URL", "http://localhost:3000").rstrip("/")
 
     return ScaffoldResult(
         service_name=req.service_name,
@@ -140,6 +156,8 @@ def scaffold_service(
         gitops_values_path=gitops_values_path,
         github_repo_url=github_repo_url,
         gitops_pr_url=gitops_pr_url,
+        argocd_url=f"{argocd_base}/applications/{req.service_name}",
+        grafana_url=f"{grafana_base}/d/devforge-golden-service?var-service={req.service_name}",
     )
 
 
@@ -163,7 +181,8 @@ def _github_request(
     )
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="ignore")
         raise RuntimeError(f"GitHub API {method} {url} failed ({exc.code}): {body}") from exc
@@ -202,4 +221,79 @@ def _publish_repo_via_github_api(
                 "branch": "main",
             },
         )
+
+    # Configure default branch protection on main (best-effort on personal free plans)
+    try:
+        _github_request(
+            "PUT",
+            f"https://api.github.com/repos/{full_name}/branches/main/protection",
+            token,
+            {
+                "required_status_checks": None,
+                "enforce_admins": False,
+                "required_pull_request_reviews": {
+                    "dismiss_stale_reviews": True,
+                    "required_approving_review_count": 1,
+                },
+                "restrictions": None,
+            },
+        )
+    except RuntimeError:
+        pass
+
     return repo["html_url"]
+
+
+def _open_gitops_onboarding_pr(
+    token: str,
+    owner: str,
+    gitops_repo: str,
+    service_name: str,
+    service_owner: str,
+    cost_center: str,
+    values_yaml: str,
+) -> str:
+    base_ref = _github_request(
+        "GET",
+        f"https://api.github.com/repos/{owner}/{gitops_repo}/git/ref/heads/main",
+        token,
+    )
+    base_sha = base_ref["object"]["sha"]
+    branch = f"onboard-{service_name}"
+
+    _github_request(
+        "POST",
+        f"https://api.github.com/repos/{owner}/{gitops_repo}/git/refs",
+        token,
+        {"ref": f"refs/heads/{branch}", "sha": base_sha},
+    )
+
+    encoded = base64.b64encode(values_yaml.encode("utf-8")).decode("ascii")
+    _github_request(
+        "PUT",
+        f"https://api.github.com/repos/{owner}/{gitops_repo}/contents/gitops/apps/{service_name}/values.yaml",
+        token,
+        {
+            "message": f"Onboard {service_name} to DevForge GitOps",
+            "content": encoded,
+            "branch": branch,
+        },
+    )
+
+    pr = _github_request(
+        "POST",
+        f"https://api.github.com/repos/{owner}/{gitops_repo}/pulls",
+        token,
+        {
+            "title": f"Onboard {service_name} to DevForge GitOps",
+            "head": branch,
+            "base": "main",
+            "body": (
+                f"Automated Golden Path onboarding for `{service_name}`.\n\n"
+                f"- **Owner:** `{service_owner}`\n"
+                f"- **FinOps Cost Center:** `{cost_center}`\n"
+                f"- **Target Manifest:** `gitops/apps/{service_name}/values.yaml`"
+            ),
+        },
+    )
+    return pr["html_url"]

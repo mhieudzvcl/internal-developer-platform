@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     create_cmd.add_argument("--name", required=True, help="Service name in kebab-case (e.g. order-api)")
     create_cmd.add_argument(
         "--template",
-        choices=["go-rest-api", "python-fastapi"],
+        choices=["go-rest-api", "python-fastapi", "go-worker"],
         default="go-rest-api",
         help="Golden Path template",
     )
@@ -41,11 +41,19 @@ def build_parser() -> argparse.ArgumentParser:
     create_cmd.add_argument(
         "--publish-github",
         action="store_true",
-        help="Create GitHub repository via GITHUB_TOKEN",
+        help="Create GitHub repository and protect main via GITHUB_TOKEN",
+    )
+    create_cmd.add_argument(
+        "--open-gitops-pr",
+        action="store_true",
+        help="Open GitOps onboarding Pull Request via GITHUB_TOKEN",
     )
 
     sub.add_parser("list-templates", help="List available Golden Service templates")
     sub.add_parser("list-services", help="List onboarded services from gitops/apps and check compliance")
+
+    val_cmd = sub.add_parser("validate-service", help="Validate a service values.yaml against DevForge guardrails")
+    val_cmd.add_argument("values_file", help="Path to a service values.yaml file")
 
     serve_cmd = sub.add_parser("serve", help="Start the DevForge Self-Service Web Portal")
     serve_cmd.add_argument("--host", default="127.0.0.1")
@@ -82,10 +90,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             github_org=args.github_org,
             register_gitops=args.register_gitops,
             publish_github=args.publish_github,
+            open_gitops_pr=args.open_gitops_pr,
         )
         result = scaffold_service(req, Path(args.output), repo_root=root)
         print(json.dumps(result.model_dump(), indent=2))
         return 0
+
+    if args.command == "validate-service":
+        from .catalog import evaluate_values_file
+
+        svc = evaluate_values_file(Path(args.values_file), root)
+        print(json.dumps(svc.model_dump(), indent=2))
+        return 0 if svc.compliant else 1
 
     if args.command == "serve":
         import uvicorn

@@ -33,6 +33,7 @@ ACTIVE_GUARDRAILS = [
     {"name": "disallow-latest-tag", "mode": "Enforce", "scope": "Immutable image tags only"},
     {"name": "require-finops-labels", "mode": "Enforce", "scope": "app.kubernetes.io/owner & cost-center"},
     {"name": "verify-cosign-signature", "mode": "Enforce", "scope": "Keyless OIDC Sigstore attestation"},
+    {"name": "mutate-platform-defaults", "mode": "Mutate", "scope": "Auto-inject platform labels & scrape annotations"},
     {"name": "auto-generate-tenant-baseline", "mode": "Generate", "scope": "ResourceQuota + LimitRange + NetworkPolicy"},
 ]
 

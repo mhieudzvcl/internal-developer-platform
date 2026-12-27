@@ -26,12 +26,13 @@ RESOURCE_TIERS: Dict[str, Dict[str, Dict[str, str]]] = {
 DEFAULT_PORTS: Dict[str, int] = {
     "go-rest-api": 8080,
     "python-fastapi": 8000,
+    "go-worker": 9090,
 }
 
 
 class ScaffoldRequest(BaseModel):
     service_name: str = Field(..., description="Unique microservice name in kebab-case")
-    template: Literal["go-rest-api", "python-fastapi"] = Field(
+    template: Literal["go-rest-api", "python-fastapi", "go-worker"] = Field(
         default="go-rest-api", description="Golden Path template identifier"
     )
     owner: str = Field(default="team-core", min_length=2, max_length=64)
@@ -40,13 +41,18 @@ class ScaffoldRequest(BaseModel):
     port: Optional[int] = Field(default=None, ge=1024, le=65535)
     tier: Literal["small", "medium", "large"] = Field(default="small")
     github_org: str = Field(default="mhieudzvcl")
+    gitops_repo: str = Field(default="internal-developer-platform")
     register_gitops: bool = Field(
         default=False,
         description="Write gitops/apps/<service_name>/values.yaml into the local GitOps directory",
     )
     publish_github: bool = Field(
         default=False,
-        description="Create a GitHub repository and push scaffolded files via GitHub API",
+        description="Create a GitHub repository, protect main, and push scaffolded files via GitHub API",
+    )
+    open_gitops_pr: bool = Field(
+        default=False,
+        description="Open a GitHub Pull Request registering gitops/apps/<service_name>/values.yaml",
     )
 
     @field_validator("service_name")
@@ -99,6 +105,8 @@ class ScaffoldResult(BaseModel):
     gitops_values_path: Optional[str] = None
     github_repo_url: Optional[str] = None
     gitops_pr_url: Optional[str] = None
+    argocd_url: str
+    grafana_url: str
 
 
 class CatalogService(BaseModel):
