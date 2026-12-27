@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   helm-and-gitops:
-    name: Helm Chart Lint, Render & GitOps YAML Validation
+    name: Helm Chart Lint, Render & Kyverno Compliance Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,17 +22,24 @@ jobs:
         with:
           version: "v3.16.2"
 
+      - name: Install Kyverno CLI
+        run: |
+          KYVERNO_VERSION="v1.13.2"
+          curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" | tar -xz -C /tmp
+          sudo mv /tmp/kyverno /usr/local/bin/kyverno
+
       - name: Lint Golden Base Helm Chart
         run: helm lint charts/golden-service --strict
 
-      - name: Render Helm Chart with Onboarded Service Values
+      - name: Render Helm Chart & Verify Kyverno Guardrails Against Every Onboarded Service
         run: |
           for values in gitops/apps/*/values.yaml; do
             app=$(basename "$(dirname "$values")")
-            echo "=== Rendering $app ==="
+            echo "=== Rendering & Kyverno-checking $app ==="
             helm template "$app" charts/golden-service -f "$values" > "/tmp/${app}-rendered.yaml"
             grep -q "runAsNonRoot: true" "/tmp/${app}-rendered.yaml"
             grep -q "cost-center:" "/tmp/${app}-rendered.yaml"
+            kyverno apply gitops/policies/kyverno-security-guardrails.yaml --resource "/tmp/${app}-rendered.yaml" --policy-report
           done
 
       - name: Setup Python
@@ -46,7 +53,7 @@ jobs:
           python scripts/verify-all.py --skip-portal-tests
 
   kyverno-policies:
-    name: Kyverno Policy-as-Code Enforcement Tests
+    name: Kyverno Policy-as-Code Validate & Mutate Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -63,7 +70,7 @@ jobs:
         run: kyverno test gitops/policies/tests --detailed-results
 
   portal-and-templates:
-    name: Portal Tests & Golden Template E2E Scaffolding (Go + Python)
+    name: Portal Tests & Golden Template E2E Scaffolding (Go API, Python, Worker)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -85,7 +92,7 @@ jobs:
           pip install -r portal/requirements-dev.txt
           pytest portal/tests -v
 
-      - name: Scaffold Go Service via DevForge CLI & Run Go Race Tests
+      - name: Scaffold Go REST API & Run Go Race Tests
         run: |
           PYTHONPATH=portal python -m devforge.cli create-service \
             --name billing-api \
@@ -97,7 +104,19 @@ jobs:
           go vet ./...
           go test -race -v ./...
 
-      - name: Scaffold Python FastAPI Service via DevForge CLI & Run Pytest
+      - name: Scaffold Go Async Worker & Run Go Race Tests
+        run: |
+          PYTHONPATH=portal python -m devforge.cli create-service \
+            --name email-worker \
+            --template go-worker \
+            --owner team-comms \
+            --cost-center cc-platform-02 \
+            --output /tmp/scaffold-out
+          cd /tmp/scaffold-out/email-worker
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Scaffold Python FastAPI Service & Run Pytest
         run: |
           PYTHONPATH=portal python -m devforge.cli create-service \
             --name fraud-detector \
@@ -108,3 +127,6 @@ jobs:
           cd /tmp/scaffold-out/fraud-detector
           pip install -r requirements-dev.txt
           pytest -v
+
+      - name: Run Timed Zero-to-Production E2E Demo Script
+        run: python scripts/demo-zero-to-prod.py

@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devforge-promtail-config
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: devforge-idp
+data:
+  promtail.yaml: |
+    server:
+      http_listen_port: 9080
+      grpc_listen_port: 0
+    positions:
+      filename: /tmp/positions.yaml
+    clients:
+      - url: http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push
+    scrape_configs:
+      - job_name: devforge-golden-services
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_part_of]
+            regex: devforge-idp
+            action: keep
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_owner]
+            target_label: owner
+          - source_labels: [__meta_kubernetes_pod_label_cost_center]
+            target_label: cost_center
+        pipeline_stages:
+          - cri: {}
+          - json:
+              expressions:
+                level: level
+                traceparent: traceparent
+                service: service
+          - labels:
+              level:
+              service:

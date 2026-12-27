@@ -1,0 +1,37 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: mutate-platform-defaults
+  annotations:
+    policies.kyverno.io/title: Inject DevForge Platform Labels and Observability Annotations
+    policies.kyverno.io/category: DevForge IDP Governance
+    policies.kyverno.io/description: >-
+      Automatically stamps tenant Pods with devforge.io/managed=true and default
+      Prometheus scrape annotations if omitted.
+spec:
+  rules:
+    - name: add-platform-managed-metadata
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+                - argocd
+                - monitoring
+                - ingress-nginx
+      mutate:
+        patchStrategicMerge:
+          metadata:
+            labels:
+              +(devforge.io/managed): "true"
+            annotations:
+              +(prometheus.io/scrape): "true"
+              +(prometheus.io/path): "/metrics"

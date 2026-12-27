@@ -4,12 +4,15 @@ metadata:
   name: devforge-security-guardrails-test
 policies:
   - ../kyverno-security-guardrails.yaml
+  - ../kyverno-mutate-platform-defaults.yaml
 resources:
   - resources/good-pod.yaml
   - resources/bad-root-pod.yaml
   - resources/bad-no-limits-pod.yaml
   - resources/bad-latest-tag-pod.yaml
   - resources/bad-missing-finops-pod.yaml
+  - resources/bad-privileged-pod.yaml
+  - resources/mutate-input-pod.yaml
 results:
   - policy: devforge-security-guardrails
     rule: require-non-root
@@ -65,3 +68,16 @@ results:
       - bad-missing-finops-pod
     kind: Pod
     result: fail
+  - policy: devforge-security-guardrails
+    rule: disallow-privileged-containers
+    resources:
+      - bad-privileged-pod
+    kind: Pod
+    result: fail
+  - policy: mutate-platform-defaults
+    rule: add-platform-managed-metadata
+    resources:
+      - mutate-target-pod
+    kind: Pod
+    patchedResources: resources/mutate-expected-pod.yaml
+    result: pass
