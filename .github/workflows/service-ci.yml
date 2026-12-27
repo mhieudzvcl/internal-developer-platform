@@ -161,7 +161,7 @@ jobs:
           cosign sign --yes "${IMAGE_REPO}@${IMAGE_DIGEST}"
 
       - name: Promote Image Tag to GitOps Repository
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.gitops_repo != '' && secrets.GITOPS_PAT != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.gitops_repo != ''
         env:
           GITOPS_PAT: ${{ secrets.GITOPS_PAT }}
           GITOPS_REPO: ${{ inputs.gitops_repo }}
@@ -169,6 +169,10 @@ jobs:
           SERVICE_NAME: ${{ inputs.service_name }}
           NEW_TAG: ${{ steps.meta.outputs.image_tag }}
         run: |
+          if [ -z "${GITOPS_PAT}" ]; then
+            echo "Skipping GitOps promotion because GITOPS_PAT secret is not configured."
+            exit 0
+          fi
           git clone "https://x-access-token:${GITOPS_PAT}@github.com/${GITOPS_REPO}.git" gitops-repo
           cd gitops-repo
           VALUES_FILE="${GITOPS_APPS_PATH}/${SERVICE_NAME}/values.yaml"

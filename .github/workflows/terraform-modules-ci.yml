@@ -8,15 +8,11 @@ on:
         required: false
         default: "1.9.8"
         type: string
+  workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "terraform/**"
-      - ".github/workflows/terraform-modules-ci.yml"
   pull_request:
-    paths:
-      - "terraform/**"
-      - ".github/workflows/terraform-modules-ci.yml"
+    branches: [main]
 
 permissions:
   contents: read
