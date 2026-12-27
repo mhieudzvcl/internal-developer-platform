@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevForge IDP — Self-Service Platform Portal</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --border: #243052;
+      --text: #e6ecff;
+      --muted: #93a4cc;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(11, 16, 32, 0.85);
+      backdrop-filter: blur(8px);
+    }
+    .brand { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand span { color: var(--accent); }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .badge-ok { background: rgba(52, 211, 153, 0.14); color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+    .badge-err { background: rgba(248, 113, 113, 0.14); color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
+    main {
+      max-width: 1220px;
+      margin: 2rem auto;
+      padding: 0 1.5rem 3rem;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    h2 { margin: 0 0 0.35rem; font-size: 1.15rem; }
+    .subtitle { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.88rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 0.75rem 0 0.3rem; }
+    input, select {
+      width: 100%;
+      padding: 0.62rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d1324;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .checkbox-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.9rem; font-size: 0.86rem; }
+    .checkbox-row input { width: auto; }
+    button {
+      margin-top: 1.25rem;
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: none;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      color: #06101f;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    }
+    button:hover { opacity: 0.93; }
+    pre {
+      background: #080d1a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      color: #c7d2fe;
+      margin-top: 1rem;
+      display: none;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .guardrails { margin-top: 1.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 640px) { .guardrails { grid-template-columns: 1fr; } }
+    .guardrail-item {
+      background: #0d1324;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem;
+    }
+    .guardrail-item strong { font-size: 0.85rem; display: block; margin-bottom: 0.2rem; }
+    .guardrail-item span { font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">DevForge <span>IDP</span> — Golden Path Portal</div>
+    <div>
+      <span class="badge">v{{ version }}</span>
+      <span class="badge badge-ok">Kyverno Enforce Active</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Create Golden Path Service</h2>
+      <p class="subtitle">Zero to production-ready microservice with CI, SBOM, Cosign, Helm &amp; GitOps in seconds.</p>
+      <form id="scaffold-form">
+        <label for="template">Golden Service Template</label>
+        <select id="template" name="template">
+          {% for t in templates %}
+          <option value="{{ t.id }}">{{ t.title }} (port {{ t.default_port }})</option>
+          {% endfor %}
+        </select>
+
+        <label for="service_name">Service Name (kebab-case)</label>
+        <input id="service_name" name="service_name" placeholder="order-api" required pattern="^[a-z][a-z0-9-]{1,61}[a-z0-9]$" />
+
+        <div class="row">
+          <div>
+            <label for="owner">Owning Team</label>
+            <input id="owner" name="owner" value="team-core" required />
+          </div>
+          <div>
+            <label for="cost_center">FinOps Cost Center</label>
+            <input id="cost_center" name="cost_center" value="cc-engineering-01" required pattern="^cc-[a-z0-9-]+$" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="replicas">Initial Replicas</label>
+            <input id="replicas" name="replicas" type="number" min="1" max="20" value="2" />
+          </div>
+          <div>
+            <label for="tier">Resource Tier</label>
+            <select id="tier" name="tier">
+              <option value="small">Small (100m / 128Mi)</option>
+              <option value="medium">Medium (250m / 256Mi)</option>
+              <option value="large">Large (500m / 512Mi)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="register_gitops" type="checkbox" checked />
+          Register service manifest into <code>gitops/apps/&lt;service&gt;/values.yaml</code>
+        </label>
+
+        <button type="submit">Scaffold Microservice</button>
+      </form>
+      <pre id="scaffold-output"></pre>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>Service Catalog (GitOps)</h2>
+        <p class="subtitle">Live inventory from <code>gitops/apps/*/values.yaml</code> verified against platform guardrails.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>Lang</th>
+              <th>Owner / FinOps</th>
+              <th>Tag</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for svc in services %}
+            <tr>
+              <td><strong>{{ svc.service_name }}</strong><br /><span style="color:var(--muted);font-size:0.75rem;">{{ svc.ingress_host or 'internal' }}</span></td>
+              <td><span class="badge">{{ svc.language }}</span></td>
+              <td>{{ svc.owner }}<br /><span style="color:var(--muted);font-size:0.75rem;">{{ svc.cost_center }}</span></td>
+              <td><code>{{ svc.image_tag }}</code></td>
+              <td>
+                {% if svc.compliant %}
+                <span class="badge badge-ok">Compliant</span>
+                {% else %}
+                <span class="badge badge-err">{{ svc.compliance_issues | length }} issue(s)</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top: 1.5rem;">
+        <h2>Active Platform Guardrails (Kyverno)</h2>
+        <p class="subtitle">Automated Policy-as-Code enforcement across all tenant and preview namespaces.</p>
+        <div class="guardrails">
+          {% for g in guardrails %}
+          <div class="guardrail-item">
+            <strong>{{ g.name }} <span class="badge" style="float:right;">{{ g.mode }}</span></strong>
+            <span>{{ g.scope }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("scaffold-form");
+    const output = document.getElementById("scaffold-output");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      output.style.display = "block";
+      output.textContent = "Scaffolding Golden Path service...";
+      const payload = {
+        template: document.getElementById("template").value,
+        service_name: document.getElementById("service_name").value,
+        owner: document.getElementById("owner").value,
+        cost_center: document.getElementById("cost_center").value,
+        replicas: Number(document.getElementById("replicas").value),
+        tier: document.getElementById("tier").value,
+        register_gitops: document.getElementById("register_gitops").checked
+      };
+      try {
+        const res = await fetch("/api/v1/scaffold", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        output.textContent = JSON.stringify(data, null, 2);
+        if (res.ok && payload.register_gitops) {
+          setTimeout(() => window.location.reload(), 1200);
+        }
+      } catch (err) {
+        output.textContent = "Request failed: " + err;
+      }
+    });
+  </script>
+</body>
+</html>

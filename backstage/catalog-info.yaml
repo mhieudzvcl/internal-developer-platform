@@ -1,0 +1,26 @@
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: devforge-idp
+  description: DevForge Internal Developer Platform & Golden Path Ecosystem
+spec:
+  owner: platform-team
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform-team
+  description: Platform Engineering Team owning Golden Path templates, Reusable CI, and K8s Guardrails
+spec:
+  type: team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: devforge-golden-templates
+  description: DevForge Golden Path Software Templates
+spec:
+  targets:
+    - ../templates/go-rest-api/template.yaml
+    - ../templates/python-fastapi/template.yaml
