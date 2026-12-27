@@ -1,0 +1,38 @@
+serviceName: payment-api
+language: go
+
+metadata:
+  owner: team-payments
+  costCenter: cc-fin-01
+  environment: prod
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/mhieudzvcl/payment-api
+  tag: "1.0.0"
+
+service:
+  port: 8080
+
+ingress:
+  enabled: true
+  host: payment-api.devforge.local
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 300m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 75
+
+monitoring:
+  serviceMonitor:
+    enabled: true

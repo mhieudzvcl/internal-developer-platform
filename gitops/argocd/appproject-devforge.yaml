@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: devforge-platform
+  namespace: argocd
+spec:
+  description: DevForge IDP multi-tenant Golden Path microservices and ephemeral PR preview environments
+  sourceRepos:
+    - "https://github.com/mhieudzvcl/*"
+  destinations:
+    - namespace: "team-*"
+      server: https://kubernetes.default.svc
+    - namespace: "devforge-*"
+      server: https://kubernetes.default.svc
+    - namespace: "preview-*"
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: ConfigMap
+    - group: apps
+      kind: Deployment
+    - group: networking.k8s.io
+      kind: Ingress
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: monitoring.coreos.com
+      kind: ServiceMonitor

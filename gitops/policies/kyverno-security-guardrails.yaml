@@ -1,0 +1,146 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: devforge-security-guardrails
+  annotations:
+    policies.kyverno.io/title: DevForge Production Security & FinOps Guardrails
+    policies.kyverno.io/category: DevForge IDP Governance
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Enforces non-root containers, CPU/memory requests & limits, immutable image tags,
+      mandatory FinOps ownership labels, and blocks privileged containers across tenant workloads.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-non-root
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+                - argocd
+                - monitoring
+                - ingress-nginx
+      validate:
+        message: "DevForge Guardrail: Every Pod must enforce securityContext.runAsNonRoot=true."
+        anyPattern:
+          - spec:
+              securityContext:
+                runAsNonRoot: true
+          - spec:
+              containers:
+                - securityContext:
+                    runAsNonRoot: true
+
+    - name: require-resource-requests-and-limits
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+                - argocd
+                - monitoring
+                - ingress-nginx
+      validate:
+        message: "DevForge Guardrail: Every container must declare CPU and Memory requests and limits."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  requests:
+                    cpu: "?*"
+                    memory: "?*"
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
+
+    - name: disallow-latest-tag
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+                - argocd
+                - monitoring
+                - ingress-nginx
+      validate:
+        message: "DevForge Guardrail: Using ':latest' or untagged images is forbidden; pin an immutable tag."
+        pattern:
+          spec:
+            containers:
+              - image: "*:* & !*:latest"
+
+    - name: require-finops-labels
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+                - argocd
+                - monitoring
+                - ingress-nginx
+      validate:
+        message: "DevForge Guardrail: Missing mandatory FinOps labels (app.kubernetes.io/owner and cost-center=cc-*)."
+        pattern:
+          metadata:
+            labels:
+              app.kubernetes.io/owner: "?*"
+              cost-center: "cc-?*"
+
+    - name: disallow-privileged-containers
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - kyverno
+                - argocd
+                - monitoring
+                - ingress-nginx
+      validate:
+        message: "DevForge Guardrail: Privileged containers are strictly prohibited."
+        pattern:
+          spec:
+            containers:
+              - =(securityContext):
+                  =(privileged): false

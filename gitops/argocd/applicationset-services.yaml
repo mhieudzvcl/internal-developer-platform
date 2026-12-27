@@ -1,0 +1,45 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: devforge-golden-services
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/mhieudzvcl/internal-developer-platform.git
+        revision: main
+        directories:
+          - path: gitops/apps/*
+  template:
+    metadata:
+      name: "{{.path.basename}}"
+      labels:
+        app.kubernetes.io/part-of: devforge-idp
+        devforge.io/managed-by: applicationset-git
+    spec:
+      project: devforge-platform
+      sources:
+        - repoURL: https://github.com/mhieudzvcl/internal-developer-platform.git
+          targetRevision: main
+          path: charts/golden-service
+          helm:
+            valueFiles:
+              - "$values/{{.path.path}}/values.yaml"
+        - repoURL: https://github.com/mhieudzvcl/internal-developer-platform.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "devforge-{{.path.basename}}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            devforge.io/tenant: "true"
+            devforge.io/service: "{{.path.basename}}"

@@ -1,0 +1,49 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: devforge-golden-service-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+    app.kubernetes.io/part-of: devforge-idp
+spec:
+  groups:
+    - name: devforge-golden-path.rules
+      rules:
+        - alert: GoldenServiceHighErrorRate
+          expr: |
+            (
+              sum by (service, namespace) (rate(http_requests_total{status=~"5.."}[5m]))
+              /
+              clamp_min(sum by (service, namespace) (rate(http_requests_total[5m])), 1e-6)
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+            platform: devforge-idp
+          annotations:
+            summary: "High 5xx error rate on Golden Path service {{ $labels.service }}"
+            description: "Service {{ $labels.service }} in namespace {{ $labels.namespace }} is returning >5% 5xx errors over the last 5 minutes."
+
+        - alert: GoldenServicePodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total{namespace=~"devforge-.*|team-.*"}[15m]) * 60 * 5 > 3
+          for: 5m
+          labels:
+            severity: warning
+            platform: devforge-idp
+          annotations:
+            summary: "Pod {{ $labels.pod }} is crash-looping"
+            description: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} restarted >3 times in 15m."
+
+        - alert: TenantNamespaceQuotaNearExhaustion
+          expr: |
+            kube_resourcequota{type="used", resource=~"requests.cpu|requests.memory|pods"}
+            /
+            clamp_min(kube_resourcequota{type="hard", resource=~"requests.cpu|requests.memory|pods"}, 1) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+            platform: devforge-idp
+          annotations:
+            summary: "Tenant namespace {{ $labels.namespace }} quota >85% utilized"
+            description: "Resource {{ $labels.resource }} in namespace {{ $labels.namespace }} is above 85% of its Kyverno-generated ResourceQuota."

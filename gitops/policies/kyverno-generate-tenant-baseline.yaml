@@ -1,0 +1,82 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: auto-generate-tenant-baseline
+  annotations:
+    policies.kyverno.io/title: Auto-Generate Multi-Tenant Namespace Baseline
+    policies.kyverno.io/category: Multi-Tenancy
+    policies.kyverno.io/description: >-
+      Automatically generates ResourceQuota, LimitRange, and default-deny NetworkPolicy
+      whenever a Namespace labeled devforge.io/tenant=true is created.
+spec:
+  rules:
+    - name: generate-default-resource-quota
+      match:
+        any:
+          - resources:
+              kinds:
+                - Namespace
+              selector:
+                matchLabels:
+                  devforge.io/tenant: "true"
+      generate:
+        apiVersion: v1
+        kind: ResourceQuota
+        name: tenant-default-quota
+        namespace: "{{request.object.metadata.name}}"
+        synchronize: true
+        data:
+          spec:
+            hard:
+              requests.cpu: "2"
+              requests.memory: 4Gi
+              limits.cpu: "4"
+              limits.memory: 8Gi
+              pods: "20"
+
+    - name: generate-default-limit-range
+      match:
+        any:
+          - resources:
+              kinds:
+                - Namespace
+              selector:
+                matchLabels:
+                  devforge.io/tenant: "true"
+      generate:
+        apiVersion: v1
+        kind: LimitRange
+        name: tenant-default-limits
+        namespace: "{{request.object.metadata.name}}"
+        synchronize: true
+        data:
+          spec:
+            limits:
+              - type: Container
+                default:
+                  cpu: 300m
+                  memory: 256Mi
+                defaultRequest:
+                  cpu: 100m
+                  memory: 128Mi
+
+    - name: generate-default-deny-network-policy
+      match:
+        any:
+          - resources:
+              kinds:
+                - Namespace
+              selector:
+                matchLabels:
+                  devforge.io/tenant: "true"
+      generate:
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        name: tenant-default-deny-ingress
+        namespace: "{{request.object.metadata.name}}"
+        synchronize: true
+        data:
+          spec:
+            podSelector: {}
+            policyTypes:
+              - Ingress

@@ -1,0 +1,66 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: ephemeral-pr-previews
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        github:
+          owner: mhieudzvcl
+          repo: payment-api
+          labels:
+            - preview
+          tokenRef:
+            secretName: github-token
+            key: token
+        requeueAfterSeconds: 30
+  template:
+    metadata:
+      name: "payment-api-pr-{{.number}}"
+      labels:
+        app.kubernetes.io/part-of: devforge-idp
+        devforge.io/ephemeral-preview: "true"
+        devforge.io/pr-number: "{{.number}}"
+    spec:
+      project: devforge-platform
+      source:
+        repoURL: https://github.com/mhieudzvcl/internal-developer-platform.git
+        targetRevision: main
+        path: charts/golden-service
+        helm:
+          parameters:
+            - name: serviceName
+              value: "payment-api-pr-{{.number}}"
+            - name: metadata.owner
+              value: "team-payments"
+            - name: metadata.costCenter
+              value: "cc-fin-01"
+            - name: replicaCount
+              value: "1"
+            - name: autoscaling.enabled
+              value: "false"
+            - name: pdb.enabled
+              value: "false"
+            - name: image.repository
+              value: "ghcr.io/mhieudzvcl/payment-api"
+            - name: image.tag
+              value: "{{.head_short_sha}}"
+            - name: ingress.host
+              value: "pr-{{.number}}.payment-api.devforge.local"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "preview-payment-api-{{.number}}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - PruneLast=true
+        managedNamespaceMetadata:
+          labels:
+            devforge.io/tenant: "true"
+            devforge.io/ephemeral: "true"
