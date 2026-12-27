@@ -38,11 +38,14 @@ helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheu
 
 Write-Host "==> Applying Kyverno Policies, ArgoCD ApplicationSets & Observability" -ForegroundColor Cyan
 kubectl apply -f gitops/policies/kyverno-security-guardrails.yaml
+kubectl apply -f gitops/policies/kyverno-mutate-platform-defaults.yaml
 kubectl apply -f gitops/policies/kyverno-generate-tenant-baseline.yaml
 kubectl apply -f gitops/argocd/appproject-devforge.yaml
 kubectl apply -f gitops/argocd/applicationset-services.yaml
 kubectl apply -f gitops/observability/prometheus-alerts.yaml
+kubectl apply -f gitops/observability/loki-logging-config.yaml
 kubectl apply -f gitops/tenants/team-payments-namespace.yaml
+kubectl apply -f gitops/tenants/team-data-namespace.yaml
 
 Write-Host "==> DevForge IDP local platform is ready!" -ForegroundColor Green
 Write-Host "ArgoCD UI:  kubectl port-forward svc/argocd-server -n argocd 8443:80"

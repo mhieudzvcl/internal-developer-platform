@@ -1,0 +1,46 @@
+services:
+  devforge-portal:
+    build:
+      context: .
+      dockerfile: portal/Dockerfile
+    container_name: devforge-portal
+    ports:
+      - "8000:8000"
+    environment:
+      DEVFORGE_ROOT: /workspace
+      DEVFORGE_OUTPUT_DIR: /tmp/generated-services
+      ARGOCD_BASE_URL: http://localhost:8443
+      GRAFANA_BASE_URL: http://localhost:3000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: devforge-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - devforge-portal
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: devforge-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: devforge-local-admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./gitops/observability:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped

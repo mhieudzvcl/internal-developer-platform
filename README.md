@@ -71,28 +71,32 @@ internal-developer-platform/
 │   ├── modules/
 │   │   ├── s3-secure-bucket/           # Encrypted, versioned, TLS-only S3 bucket + FinOps validation + tests/compliance.tftest.hcl
 │   │   ├── ecr-repository/             # Immutable tags, scan-on-push, lifecycle policy + tests/compliance.tftest.hcl
-│   │   └── github-oidc-role/           # Least-privilege GitHub OIDC IAM Role scoped per repo/branch + tests/compliance.tftest.hcl
-│   └── examples/complete/              # Reference composition of all 3 Golden Modules
+│   │   ├── github-oidc-role/           # Least-privilege GitHub OIDC IAM Role scoped per repo/branch + tests/compliance.tftest.hcl
+│   │   └── rds-private-postgres/       # Private encrypted Multi-AZ PostgreSQL 16 + Secrets Manager + tests/compliance.tftest.hcl
+│   └── examples/complete/              # Reference composition of all 4 Golden Modules
 ├── templates/
 │   ├── go-rest-api/                    # Backstage template.yaml + production Go 1.22 skeleton + unit tests
-│   └── python-fastapi/                 # Backstage template.yaml + production FastAPI skeleton + pytest suite
+│   ├── python-fastapi/                 # Backstage template.yaml + production FastAPI skeleton + pytest suite
+│   └── go-worker/                      # Backstage template.yaml + Go async worker skeleton + worker metrics & tests
 ├── charts/
 │   └── golden-service/                 # Golden Base Helm Chart (Hardened Deployment, HPA, PDB, ServiceMonitor, NetworkPolicy)
 ├── portal/
-│   ├── devforge/                       # Lightweight Self-Service Web Portal (FastAPI) & CLI Scaffolder
-│   ├── tests/                          # Unit & API integration tests for Portal, Scaffolder & Service Catalog
+│   ├── devforge/                       # Lightweight Self-Service Web Portal (FastAPI), GitHub PR Onboarding & CLI Scaffolder
+│   ├── tests/                          # Unit, mocked GitHub API & Web Portal integration tests
 │   └── Dockerfile                      # Non-root multi-stage container image
 ├── backstage/
-│   ├── app-config.yaml                 # Backstage Track 1 configuration pointing to Golden Templates
+│   ├── app-config.yaml                 # Backstage Track 1 configuration pointing to all 3 Golden Templates
 │   └── catalog-info.yaml               # Backstage System, Group & Template Location registry
 ├── gitops/
 │   ├── argocd/                         # AppProject + Git Directory ApplicationSet + Ephemeral PR Preview ApplicationSet
-│   ├── apps/                           # Onboarded services (payment-api, recommendation-api)
-│   ├── policies/                       # Kyverno Enforce, Cosign Verify, Tenant Baseline Generate + kyverno test suite
-│   ├── tenants/                        # Sample multi-tenant Namespace with Pod Security Standards & RBAC
-│   └── observability/                  # Grafana Dashboard JSON + PrometheusRule alerts
-├── scripts/                            # Local k3d bootstrap (.sh/.ps1), Kyverno guardrail demo & verify-all.py
+│   ├── apps/                           # Onboarded services (payment-api, recommendation-api, notification-worker)
+│   ├── policies/                       # Kyverno Enforce, Mutate, Cosign Verify, Tenant Baseline Generate + kyverno test suite
+│   ├── tenants/                        # Multi-tenant Namespaces (team-payments-prod, team-data-prod) with PSS & RBAC
+│   └── observability/                  # Grafana Dashboard JSON + PrometheusRule alerts + Loki/Promtail JSON pipeline
+├── deploy/                             # Pre-provisioned Prometheus & Grafana configs for local Docker Compose stack
+├── scripts/                            # Local k3d bootstrap (.sh/.ps1), Kyverno demo, timed E2E demo & verify-all.py
 ├── docs/                               # Architecture, ADRs, Implementation Guide, Config Reference & Interview Prep
+├── docker-compose.yml                  # 1-command local Portal + Prometheus + Grafana stack
 └── Makefile
 ```
 
@@ -174,9 +178,9 @@ bash scripts/demo-guardrails.sh
 
 ## 7. Định nghĩa "Hoàn thành" (Definition of Done)
 
-- [x] **2 Golden Service Templates** (`go-rest-api` và `python-fastapi`) tích hợp sẵn `/healthz`, `/readyz`, `/metrics`, W3C OpenTelemetry trace propagation, non-root Dockerfile, Unit Tests & `catalog-info.yaml`.
-- [x] **Reusable GitHub Actions Workflow** (`.github/workflows/service-ci.yml@v1`) tích hợp **Gitleaks + Trivy + Syft SBOM + Cosign Keyless OIDC Signing + GitOps Promotion**.
-- [x] **3 Golden Terraform Modules** (`s3-secure-bucket`, `ecr-repository`, `github-oidc-role`) kiểm thử tự động bằng native **`terraform test`** với `mock_provider "aws" {}`.
-- [x] **Self-Service Portal & CLI** (`portal/devforge`) cùng **Backstage Integration** (`backstage/`) hỗ trợ scaffold service và tự động kiểm tra tuân thủ Service Catalog.
+- [x] **3 Golden Service Templates** (`go-rest-api`, `python-fastapi`, `go-worker`) tích hợp sẵn `/healthz`, `/readyz`, `/metrics`, W3C OpenTelemetry trace propagation, non-root Dockerfile, Unit Tests & `catalog-info.yaml`.
+- [x] **Reusable GitHub Actions Workflow** (`.github/workflows/service-ci.yml@v1`) tích hợp **Gitleaks + Trivy + Syft SBOM + Cosign Keyless OIDC Sign & Verify + GitOps Promotion**.
+- [x] **4 Golden Terraform Modules** (`s3-secure-bucket`, `ecr-repository`, `github-oidc-role`, `rds-private-postgres`) kiểm thử tự động bằng native **`terraform test`** (`mock_provider "aws" {}`) và quét bảo mật IaC bằng **Checkov**.
+- [x] **Self-Service Portal & CLI** (`portal/devforge`) hỗ trợ tạo repo + Branch Protection + mở GitOps PR qua GitHub API, kiểm tra tuân thủ `validate-service`, cùng **Backstage Integration** (`backstage/`).
 - [x] **ArgoCD ApplicationSets** (`gitops/argocd/`) gồm Git Directory Generator và Ephemeral PR Preview Generator tự động prune/xóa namespace khi đóng PR.
-- [x] **Kyverno Policy-as-Code Guardrails** (`gitops/policies/`) cưỡng chế bảo mật (`Enforce`), xác thực chữ ký Cosign, tự động sinh `ResourceQuota`/`LimitRange`/`NetworkPolicy` cho Tenant Namespace mới, kèm bộ test `kyverno test` tự động chạy trên CI.
+- [x] **Kyverno Policy-as-Code Guardrails** (`gitops/policies/`) cưỡng chế bảo mật (`Enforce`), tự động gắn metadata (`Mutate`), xác thực chữ ký Cosign, tự động sinh `ResourceQuota`/`LimitRange`/`NetworkPolicy` (`Generate`), kiểm thử tự động bằng `kyverno test` và `helm template | kyverno apply` trên CI.
