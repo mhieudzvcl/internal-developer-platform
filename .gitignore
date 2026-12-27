@@ -30,9 +30,10 @@ vendor/
 node_modules/
 dist-types/
 
-# Local scaffold output & scratch
+# Local scaffold output, personal notes & scratch
 generated-services/
 .devforge-out/
+IMPLEMENTATION_NOTES.md
 *.log
 .DS_Store
 Thumbs.db

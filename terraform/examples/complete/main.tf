@@ -57,3 +57,15 @@ module "payment_github_oidc" {
   owner              = "team-payments"
   cost_center        = "cc-fin-01"
 }
+
+module "payment_postgres" {
+  source = "../../modules/rds-private-postgres"
+
+  identifier             = "devforge-payment-api-prod"
+  database_name          = "payments"
+  subnet_ids             = ["subnet-01111111111111111", "subnet-02222222222222222"]
+  vpc_security_group_ids = ["sg-0123456789abcdef0"]
+  owner                  = "team-payments"
+  cost_center            = "cc-fin-01"
+  environment            = "prod"
+}

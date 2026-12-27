@@ -12,6 +12,10 @@ locals {
 }
 
 resource "aws_s3_bucket" "this" {
+  # checkov:skip=CKV_AWS_18:Access logging bucket is managed centrally at the AWS landing zone layer
+  # checkov:skip=CKV_AWS_144:Cross-region replication is opt-in per tier-0 service requirement
+  # checkov:skip=CKV_AWS_145:KMS key is configurable via kms_key_arn input (defaults to AES256)
+  # checkov:skip=CKV2_AWS_62:Event notifications are attached by downstream service compositions when needed
   bucket        = var.bucket_name
   force_destroy = var.force_destroy
   tags          = local.common_tags

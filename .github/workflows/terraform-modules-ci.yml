@@ -50,3 +50,12 @@ jobs:
           cd terraform/examples/complete
           terraform init -backend=false -input=false
           terraform validate
+
+      - name: Run Checkov IaC Security Scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform/modules
+          framework: terraform
+          compact: true
+          quiet: true
+          soft_fail: false

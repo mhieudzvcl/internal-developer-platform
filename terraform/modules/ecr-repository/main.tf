@@ -11,6 +11,7 @@ locals {
 }
 
 resource "aws_ecr_repository" "this" {
+  # checkov:skip=CKV_AWS_136:KMS encryption is supported via optional kms_key_arn input (defaults to AES256)
   name                 = var.repository_name
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false
