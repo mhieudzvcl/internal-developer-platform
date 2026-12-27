@@ -1,0 +1,102 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: go-rest-api-golden-path
+  title: Go REST API (Golden Path)
+  description: Scaffold a production-ready Go microservice with /healthz, /readyz, /metrics, OpenTelemetry trace propagation, non-root Distroless Dockerfile, Reusable CI (Trivy + SBOM + Cosign), and ArgoCD GitOps onboarding.
+  tags:
+    - go
+    - kubernetes
+    - golden-path
+    - recommended
+spec:
+  owner: platform-team
+  type: service
+
+  parameters:
+    - title: Service Identity & FinOps Metadata
+      required:
+        - service_name
+        - owner
+        - cost_center
+      properties:
+        service_name:
+          title: Service Name (kebab-case)
+          type: string
+          description: Unique microservice identifier (lowercase alphanumeric and hyphens).
+          pattern: "^[a-z][a-z0-9-]*$"
+          ui:autofocus: true
+        owner:
+          title: Owning Team
+          type: string
+          default: team-core
+        cost_center:
+          title: FinOps Cost Center
+          type: string
+          default: cc-engineering-01
+          pattern: "^cc-[a-z0-9-]+$"
+        replicas:
+          title: Initial Replicas
+          type: integer
+          default: 2
+          minimum: 1
+          maximum: 20
+        port:
+          title: HTTP Port
+          type: integer
+          default: 8080
+        github_org:
+          title: GitHub Organization / Owner
+          type: string
+          default: mhieudzvcl
+
+  steps:
+    - id: fetch-skeleton
+      name: Render Golden Go Template
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          service_name: ${{ parameters.service_name }}
+          owner: ${{ parameters.owner }}
+          cost_center: ${{ parameters.cost_center }}
+          replicas: ${{ parameters.replicas }}
+          port: ${{ parameters.port }}
+          github_org: ${{ parameters.github_org }}
+
+    - id: publish-repo
+      name: Create Service Repository on GitHub
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.github_org }}&repo=${{ parameters.service_name }}
+        defaultBranch: main
+        protectDefaultBranch: true
+        description: "${{ parameters.service_name }} microservice scaffolded by DevForge IDP"
+
+    - id: register-gitops
+      name: Open PR to Register Service in Platform GitOps
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=${{ parameters.github_org }}&repo=internal-developer-platform
+        branchName: onboard-${{ parameters.service_name }}
+        title: "Onboard ${{ parameters.service_name }} to DevForge GitOps"
+        description: "Automated Golden Path onboarding for ${{ parameters.service_name }} (owner: ${{ parameters.owner }}, cost-center: ${{ parameters.cost_center }})."
+        sourcePath: ./gitops-manifest
+        targetPath: gitops/apps/${{ parameters.service_name }}
+
+    - id: register-catalog
+      name: Register Component in Service Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-repo'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: GitHub Repository
+        url: ${{ steps['publish-repo'].output.remoteUrl }}
+      - title: GitOps Onboarding PR
+        url: ${{ steps['register-gitops'].output.remoteUrl }}
+      - title: Service Catalog Entry
+        icon: catalog
+        entityRef: ${{ steps['register-catalog'].output.entityRef }}

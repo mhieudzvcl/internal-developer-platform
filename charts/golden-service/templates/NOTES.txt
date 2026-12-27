@@ -1,0 +1,9 @@
+DevForge Golden Service '{{ include "golden-service.fullname" . }}' has been deployed!
+
+Owner:       {{ .Values.metadata.owner }}
+Cost Center: {{ .Values.metadata.costCenter }}
+{{- if .Values.ingress.enabled }}
+Endpoint:    http://{{ .Values.ingress.host }}
+{{- end }}
+Health:      {{ .Values.probes.livenessPath }} / {{ .Values.probes.readinessPath }}
+Metrics:     {{ .Values.monitoring.serviceMonitor.path }}

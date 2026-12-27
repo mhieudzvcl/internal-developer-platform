@@ -1,0 +1,15 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  golden-ci:
+    uses: ${{ values.github_org }}/internal-developer-platform/.github/workflows/service-ci.yml@v1
+    with:
+      service_name: ${{ values.service_name }}
+      language: go
+      gitops_repo: ${{ values.github_org }}/internal-developer-platform
+    secrets: inherit

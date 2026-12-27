@@ -1,0 +1,13 @@
+apiVersion: v2
+name: golden-service
+description: DevForge IDP Golden Base Helm Chart enforcing security guardrails, FinOps labels, HPA, PDB, NetworkPolicy, and Prometheus ServiceMonitor.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - devforge
+  - golden-path
+  - platform-engineering
+maintainers:
+  - name: platform-team
+    url: https://github.com/mhieudzvcl/internal-developer-platform

@@ -1,0 +1,19 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.service_name }}
+  description: Python FastAPI microservice scaffolded via DevForge IDP Golden Path
+  annotations:
+    github.com/project-slug: ${{ values.github_org }}/${{ values.service_name }}
+    argocd/app-name: ${{ values.service_name }}
+    devforge.io/cost-center: ${{ values.cost_center }}
+    devforge.io/language: python
+  tags:
+    - python
+    - fastapi
+    - golden-path
+spec:
+  type: service
+  lifecycle: production
+  owner: ${{ values.owner }}
+  system: devforge-idp
