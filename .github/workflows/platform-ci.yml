@@ -1,0 +1,110 @@
+name: DevForge Platform Verification CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  helm-and-gitops:
+    name: Helm Chart Lint, Render & GitOps YAML Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.2"
+
+      - name: Lint Golden Base Helm Chart
+        run: helm lint charts/golden-service --strict
+
+      - name: Render Helm Chart with Onboarded Service Values
+        run: |
+          for values in gitops/apps/*/values.yaml; do
+            app=$(basename "$(dirname "$values")")
+            echo "=== Rendering $app ==="
+            helm template "$app" charts/golden-service -f "$values" > "/tmp/${app}-rendered.yaml"
+            grep -q "runAsNonRoot: true" "/tmp/${app}-rendered.yaml"
+            grep -q "cost-center:" "/tmp/${app}-rendered.yaml"
+          done
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate All Platform YAML & JSON Files
+        run: |
+          pip install pyyaml
+          python scripts/verify-all.py --skip-portal-tests
+
+  kyverno-policies:
+    name: Kyverno Policy-as-Code Enforcement Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Kyverno CLI
+        run: |
+          KYVERNO_VERSION="v1.13.2"
+          curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" | tar -xz -C /tmp
+          sudo mv /tmp/kyverno /usr/local/bin/kyverno
+          kyverno version
+
+      - name: Run Kyverno Guardrail Test Suite
+        run: kyverno test gitops/policies/tests --detailed-results
+
+  portal-and-templates:
+    name: Portal Tests & Golden Template E2E Scaffolding (Go + Python)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Install Portal Dependencies & Run Portal Tests
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r portal/requirements-dev.txt
+          pytest portal/tests -v
+
+      - name: Scaffold Go Service via DevForge CLI & Run Go Race Tests
+        run: |
+          PYTHONPATH=portal python -m devforge.cli create-service \
+            --name billing-api \
+            --template go-rest-api \
+            --owner team-billing \
+            --cost-center cc-fin-02 \
+            --output /tmp/scaffold-out
+          cd /tmp/scaffold-out/billing-api
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Scaffold Python FastAPI Service via DevForge CLI & Run Pytest
+        run: |
+          PYTHONPATH=portal python -m devforge.cli create-service \
+            --name fraud-detector \
+            --template python-fastapi \
+            --owner team-risk \
+            --cost-center cc-risk-01 \
+            --output /tmp/scaffold-out
+          cd /tmp/scaffold-out/fraud-detector
+          pip install -r requirements-dev.txt
+          pytest -v

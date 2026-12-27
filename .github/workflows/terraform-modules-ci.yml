@@ -1,0 +1,56 @@
+name: Golden Terraform Modules CI
+
+on:
+  workflow_call:
+    inputs:
+      terraform_version:
+        description: "Terraform version to run"
+        required: false
+        default: "1.9.8"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform-modules-ci.yml"
+  pull_request:
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform-modules-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-compliance:
+    name: Format, Validate & Native Terraform Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform_version || '1.9.8' }}
+
+      - name: Check Terraform Formatting
+        run: terraform fmt -check -recursive terraform/
+
+      - name: Validate & Test Golden Modules
+        run: |
+          for mod in terraform/modules/*; do
+            echo "=== Testing module: $mod ==="
+            (
+              cd "$mod"
+              terraform init -backend=false -input=false
+              terraform validate
+              terraform test -verbose
+            )
+          done
+
+      - name: Validate Complete Example
+        run: |
+          cd terraform/examples/complete
+          terraform init -backend=false -input=false
+          terraform validate
