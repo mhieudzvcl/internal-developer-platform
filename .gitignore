@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
+.terraform.lock.hcl
+
+# Go
+*.exe
+*.test
+*.out
+vendor/
+
+# Node / Backstage
+node_modules/
+dist-types/
+
+# Local scaffold output & scratch
+generated-services/
+.devforge-out/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local
